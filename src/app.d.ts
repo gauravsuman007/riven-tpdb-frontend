@@ -48,6 +48,8 @@ declare global {
             openSettings: () => void;
             /** A short native toast. Shell 0.1.1 and later. */
             notify?: (text: string) => void;
+            /** A native dialog that stays until dismissed. Shell 0.1.2 and later. */
+            alert?: (title: string, message: string) => void;
         };
         /** Returns true when the page consumed the shell's back gesture. */
         __aasmaanBack?: () => boolean;

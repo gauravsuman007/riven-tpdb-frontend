@@ -13,6 +13,16 @@ export const GET: RequestHandler = async ({ params, locals, url, fetch }) => {
     const itemId = Number(params.itemId);
     if (!Number.isInteger(itemId) || itemId <= 0) error(400, "Invalid item ID");
 
+    /*
+        Can it be played at all? Asked first, because handing the app a title
+        the provider has deleted only buys endless buffering. A slow answer is
+        not waited for: the app's player asks again if playback then fails.
+    */
+    const status = await fetch(`/api/native/status/${itemId}`, { signal: AbortSignal.timeout(8_000) })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+    if (status && status.playable === false) return json({ unplayable: status.message });
+
     const plan = await libraryParts(fetch, locals, itemId);
     if (!plan) error(409, "The Jellyfin surface is switched off, so there is no stream URL to hand over");
 
@@ -43,6 +53,8 @@ export const GET: RequestHandler = async ({ params, locals, url, fetch }) => {
         })),
         startAt: startAt !== null && Number.isFinite(startAt) ? startAt : null,
         progressUrl: "/api/native/progress",
+        // `?part=N` is appended by the player.
+        statusUrl: `/api/native/status/${itemId}`,
         routes: direct.route ? [direct.route] : [],
         directUnavailable: direct.reason
     });

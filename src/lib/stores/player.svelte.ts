@@ -1,4 +1,6 @@
 import { toGuid } from "$lib/utils/jellyfin-ids";
+import { toast } from "svelte-sonner";
+import { availability } from "$lib/availability";
 import { directHandoffTarget, handOff } from "$lib/player/external";
 import { shellPlayDirect, shellPlayLibrary, shellPlays } from "$lib/native-shell";
 
@@ -221,6 +223,13 @@ class PlayerStore {
     }
 
     private openOverlay(itemId: number, title: string, poster?: string | null, startAt?: number) {
+        // The video element cannot say WHY a title will not play; the server can.
+        void availability(itemId).then((status) => {
+            const showing = this.current?.kind === "library" && this.current.itemId === itemId;
+            if (showing && status && !status.playable) {
+                toast.error(status.message, { duration: 20_000 });
+            }
+        });
         this.current = {
             kind: "library",
             itemId,

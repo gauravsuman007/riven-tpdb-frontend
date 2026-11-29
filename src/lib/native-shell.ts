@@ -68,6 +68,16 @@ export function registerWithShell(): void {
     }
 }
 
+function showPlaybackError(title: string, message: string): void {
+    const bridge = muxNative();
+    try {
+        if (bridge?.alert) bridge.alert(title, message);
+        else bridge?.notify?.(message);
+    } catch {
+        /* nothing to show it with */
+    }
+}
+
 /** One hand-off at a time: a second tap while the first is preparing is ignored. */
 let preparing = false;
 
@@ -100,6 +110,11 @@ export async function shellPlayLibrary(
         });
         if (!response.ok) return false;
         const request = await response.json();
+        if (request.unplayable) {
+            // Handled: falling back to the web player would only fail the same way.
+            showPlaybackError(title, String(request.unplayable));
+            return true;
+        }
         request.app = slug();
         request.download = libraryDownload(itemId, title, poster);
         return bridge.play(JSON.stringify(request));
