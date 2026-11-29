@@ -86,3 +86,14 @@ test("a portable origin becomes the direct route; the server URL stays the defau
     assert.equal(req.routes[0].parts[0].headers.Referer, "https://example.com/");
     assert.equal(req.directUnavailable, null);
 });
+
+import { serverTime } from "../utils/progress-clock";
+
+test("progress timestamps are moved onto the server's clock", () => {
+    // Phone 30 s slow: an entry stamped "now" on the phone is "now" on the server.
+    assert.equal(serverTime(1_000_000 - 30_000, 1_000_000 - 30_000, 1_000_000), 1_000_000);
+    // Queued offline an hour ago, phone clock correct: stays an hour old.
+    assert.equal(serverTime(1_000_000 - 3_600_000, 1_000_000, 1_000_000), 1_000_000 - 3_600_000);
+    // No header (an older shell): taken as current rather than dropped.
+    assert.equal(serverTime(5, null, 1_000_000), 1_000_000);
+});
