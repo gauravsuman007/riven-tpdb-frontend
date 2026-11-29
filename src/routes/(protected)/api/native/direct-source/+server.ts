@@ -35,7 +35,9 @@ export const GET: RequestHandler = async ({ url, locals, fetch }) => {
             signal: AbortSignal.timeout(10_000)
         });
         payload = await response.json().catch(() => ({}));
-        if (response.status === 404 && !payload.url) {
+        // FastAPI's bare "Not Found" means the ROUTE is missing; the add-on's own
+        // 404s say what could not be found and are passed through below.
+        if (response.status === 404 && (!payload.detail || payload.detail === "Not Found")) {
             return json({ route: null, reason: "this add-on is too old to stream directly (update it)" });
         }
         if (!response.ok) {
