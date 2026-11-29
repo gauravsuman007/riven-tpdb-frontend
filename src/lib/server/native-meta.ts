@@ -29,6 +29,8 @@ export interface DownloadDetails {
     handle?: string | null;
     verified?: boolean;
     sites?: number | null;
+    /** App pages that ARE this title: how a web video downloaded from one joins it. */
+    pages?: string[];
 }
 
 type Json = Record<string, any>;
@@ -58,7 +60,13 @@ export function titleDetails(
     const network = text(site.network?.name) ?? text(site.parent?.name);
     const studio = text(site.name) ?? text(item.site_name);
 
+    const uuid = text(item.tpdb_id);
+
     return {
+        pages: [
+            ...(uuid ? [`/details/tpdb/movie/${uuid}`, `/details/tpdb/tv/${uuid}`] : []),
+            ...(item.id ? [`/details/riven/${item.id}`] : [])
+        ],
         title: text(record.title) ?? text(item.title) ?? "Untitled",
         description: text(record.description) ?? text(item.overview),
         date,
