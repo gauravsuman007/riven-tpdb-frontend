@@ -289,5 +289,5 @@ export function openDownloads(): void {
  * gesture navigating away underneath it or doing nothing visible.
  */
 export function onShellBack(close: () => boolean): void {
-    if (typeof window !== "undefined" && window.MuxNative) window.__muxBack = close;
+    if (typeof window !== "undefined" && window.MuxNative) window.__aasmaanBack = close;
 }

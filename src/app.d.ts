@@ -50,7 +50,7 @@ declare global {
             notify?: (text: string) => void;
         };
         /** Returns true when the page consumed the shell's back gesture. */
-        __muxBack?: () => boolean;
+        __aasmaanBack?: () => boolean;
         RivenNative?: {
             /** False when the human chose the "webui" player: use our own. */
             available: () => boolean;
