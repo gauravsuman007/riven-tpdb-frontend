@@ -68,7 +68,8 @@ test("scraped video keeps its type, carries a download, and no direct route unle
     assert.equal(req.parts[0].mime, "application/vnd.apple.mpegurl");
     assert.match(req.download.resolve, /^\/api\/native\/download\/direct\?/);
     assert.deepEqual(req.routes, []);
-    assert.ok(req.directUnavailable);
+    // Not looked up eagerly: the shell asks only when it will play direct.
+    assert.match(req.directResolve, /^\/api\/native\/direct-source\?site=hs&videoId=abc&addon=tubescraper$/);
 });
 
 test("a portable origin becomes the direct route; the server URL stays the default", () => {

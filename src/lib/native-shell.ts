@@ -147,7 +147,17 @@ export function shellPlayDirect(options: {
                           }
                       ]
                     : [],
-                directUnavailable: options.direct?.url ? null : "this add-on streams through the server (and its VPN) only",
+                // Looked up only if the shell is going to use it: resolving means
+                // scraping the site again, which is not free.
+                directResolve:
+                    !options.direct?.url && options.site && options.videoId
+                        ? `/api/native/direct-source?${new URLSearchParams({
+                              site: options.site,
+                              videoId: options.videoId,
+                              addon: options.addon ?? ""
+                          })}`
+                        : null,
+                directUnavailable: options.direct?.url || (options.site && options.videoId) ? null : "this video has no source the app can fetch directly",
                 // Lets the shell's player offer "Download" for any add-on's video.
                 download:
                     options.site && options.videoId

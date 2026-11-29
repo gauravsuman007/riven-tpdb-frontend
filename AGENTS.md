@@ -767,3 +767,10 @@ which is usually "disabled in settings": `stream.direct_debrid_handoff` is off
 by default because the URL carries the debrid account key. An add-on can offer
 a portable origin URL through `hostBridge.play({..., direct})`. No add-on does
 yet, so scraped videos stay on the server route (and its VPN).
+
+Scraped videos (tube sites, OnlyFans) can go direct too. `shellPlayDirect`
+sends `directResolve: /api/native/direct-source?...`, which the shell asks
+only when it's about to play direct. That route calls the add-on's
+`/app_source`, which returns the origin URL plus its headers and whether it
+skips the VPN. It needs add-on builds that include `/app_source`; an older
+add-on answers 404, which reads as "update the add-on".
