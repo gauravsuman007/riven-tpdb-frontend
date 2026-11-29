@@ -46,7 +46,11 @@ declare global {
             defaultPlayer: () => "builtin" | "external" | "web";
             registerApp: (json: string) => void;
             openSettings: () => void;
+            /** A short native toast. Shell 0.1.1 and later. */
+            notify?: (text: string) => void;
         };
+        /** Returns true when the page consumed the shell's back gesture. */
+        __muxBack?: () => boolean;
         RivenNative?: {
             /** False when the human chose the "webui" player: use our own. */
             available: () => boolean;

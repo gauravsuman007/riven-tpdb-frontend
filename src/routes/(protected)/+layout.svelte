@@ -20,7 +20,7 @@
     import type { LayoutProps } from "./$types";
     import { SidebarStore, isMobileStore } from "$lib/stores/global.svelte";
     import { onMount, setContext } from "svelte";
-    import { registerWithShell } from "$lib/native-shell";
+    import { onShellBack, registerWithShell } from "$lib/native-shell";
     import Header from "$lib/components/header.svelte";
     import MobileNav from "$lib/components/mobile-nav.svelte";
     import { SearchStore } from "$lib/services/search-store.svelte";
@@ -43,6 +43,11 @@
         player.restore();
         // The Mux Shell app caches how this app's downloads are shown offline.
         registerWithShell();
+        onShellBack(() => {
+            if (!player.current) return false;
+            player.close();
+            return true;
+        });
     });
 
     const searchStore = new SearchStore();

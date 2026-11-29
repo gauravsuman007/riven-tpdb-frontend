@@ -29,6 +29,17 @@ export interface ShellPart {
     title: string;
 }
 
+const PROBE_BUDGET_MS = 5_000;
+const EXTENSION = /\.[a-z0-9]{2,5}$/i;
+
+type RawPart = {
+    index: number;
+    title?: string;
+    filename?: string;
+    file_size?: number;
+    duration?: number | null;
+};
+
 /** The container to name the URL with; the static stream serves the original either way. */
 export async function containerFor(
     fetcher: Fetch,
@@ -38,7 +49,8 @@ export async function containerFor(
 ): Promise<string> {
     try {
         const response = await fetcher(`${backendUrl}/api/v1/stream/playback_info/${itemId}`, {
-            headers: { "x-api-key": apiKey }
+            headers: { "x-api-key": apiKey },
+            signal: AbortSignal.timeout(PROBE_BUDGET_MS)
         });
 
         if (!response.ok) return "mp4";
@@ -65,16 +77,33 @@ export async function libraryParts(
 ): Promise<{ title: string; parts: ShellPart[] } | null> {
     if (!jellyfinEnabled()) return null;
 
-    // The app's own parts route: it probes unknown lengths and caches them,
-    // so a multi-file title arrives with a whole-title timeline.
-    const [partsRes, container] = await Promise.all([
-        fetcher(`/api/stream/${itemId}/parts`).catch(() => null),
-        containerFor(fetcher, locals.backendUrl, locals.apiKey, itemId)
-    ]);
+    /*
+        NEVER LET PROBING HOLD UP PLAY. The app's own parts route fills in each
+        file's length by probing it, which is what makes a multi-file title one
+        timeline -- but a provider that will not mint a link turns that into
+        many seconds per file, and the person pressed Play. So it gets a few
+        seconds; after that the bare backend list is used (no lengths: the
+        player then goes file by file, as the web player does).
+    */
+    type Listing = { title?: string; parts?: RawPart[] };
+    const list = async (path: string, ms: number, headers?: Record<string, string>): Promise<Listing | null> => {
+        try {
+            const response = await fetcher(path, { headers, signal: AbortSignal.timeout(ms) });
+            return response.ok ? ((await response.json()) as Listing) : null;
+        } catch {
+            return null;
+        }
+    };
 
-    const payload = partsRes?.ok ? await partsRes.json().catch(() => null) : null;
-    const raw: { index: number; title?: string; filename?: string; file_size?: number; duration?: number | null }[] =
-        Array.isArray(payload?.parts) && payload.parts.length ? payload.parts : [{ index: 0 }];
+    const payload =
+        (await list(`/api/stream/${itemId}/parts`, PROBE_BUDGET_MS)) ??
+        (await list(`${locals.backendUrl}/api/v1/stream/parts/${itemId}`, 4_000, { "x-api-key": locals.apiKey }));
+
+    const raw: RawPart[] = payload?.parts?.length ? payload.parts : [{ index: 0 }];
+
+    // The container is only probed for a file whose name does not already say it.
+    const named = raw.every((part) => EXTENSION.test(String(part.filename || "")));
+    const container = named ? "mp4" : await containerFor(fetcher, locals.backendUrl, locals.apiKey, itemId);
 
     const token = issuePlaySession(itemId);
     const title = String(payload?.title || "");
@@ -163,7 +192,9 @@ export async function libraryDirectRoute(
         const answers = await Promise.all(
             parts.map((_, i) =>
                 fetcher(`${locals.backendUrl}/api/v1/stream/direct/${itemId}?part=${i}`, {
-                    headers: { "x-api-key": locals.apiKey }
+                    headers: { "x-api-key": locals.apiKey },
+                    // A direct link is a bonus; the server route must not wait long for it.
+                    signal: AbortSignal.timeout(6_000)
                 }).then(async (r) => (r.ok ? ((await r.json()) as { url?: string | null; reason?: string | null }) : { reason: `backend answered ${r.status}` }))
             )
         );

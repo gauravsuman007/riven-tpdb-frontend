@@ -68,6 +68,9 @@ export function registerWithShell(): void {
     }
 }
 
+/** One hand-off at a time: a second tap while the first is preparing is ignored. */
+let preparing = false;
+
 /** Play a library title in the shell's player. False if it could not be handed over. */
 export async function shellPlayLibrary(
     itemId: number,
@@ -82,8 +85,19 @@ export async function shellPlayLibrary(
     if (poster) query.set("poster", poster);
     if (startAt !== undefined && Number.isFinite(startAt)) query.set("startAt", String(startAt));
 
+    if (preparing) return true;
+    preparing = true;
+    // Say something at once: preparing can take seconds, and silence reads as a dead button.
     try {
-        const response = await fetch(`/api/native/play/media/${itemId}?${query}`);
+        bridge.notify?.("Opening player…");
+    } catch {
+        /* an older shell */
+    }
+
+    try {
+        const response = await fetch(`/api/native/play/media/${itemId}?${query}`, {
+            signal: AbortSignal.timeout(20_000)
+        });
         if (!response.ok) return false;
         const request = await response.json();
         request.app = slug();
@@ -91,6 +105,8 @@ export async function shellPlayLibrary(
         return bridge.play(JSON.stringify(request));
     } catch {
         return false;
+    } finally {
+        preparing = false;
     }
 }
 
@@ -265,4 +281,13 @@ export function openDownloads(): void {
     } catch {
         /* nothing to open */
     }
+}
+
+/**
+ * The shell's back gesture asks the page first, so an overlay that is not a
+ * history entry (the web player, still loading or not) closes instead of the
+ * gesture navigating away underneath it or doing nothing visible.
+ */
+export function onShellBack(close: () => boolean): void {
+    if (typeof window !== "undefined" && window.MuxNative) window.__muxBack = close;
 }
