@@ -16,6 +16,9 @@
     import { Badge } from "$lib/components/ui/badge/index.js";
     import PlayIcon from "@lucide/svelte/icons/play";
     import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
+    import DownloadIcon from "@lucide/svelte/icons/download";
+    import { canDownload, downloadLibrary } from "$lib/native-shell";
+    import { onMount } from "svelte";
     import { formatBytes } from "$lib/helpers";
     import { openPlayer } from "$lib/stores/player.svelte";
     import { loadProgress, loadTimeline, type Progress, type Timeline } from "$lib/player/timeline";
@@ -34,6 +37,10 @@
     let { itemId, title, poster = null, show }: Props = $props();
 
     let timeline = $state<Timeline | null>(null);
+    // Only inside the Mux Shell app; read after mount because the bridge is a window global.
+    let downloadable = $state(false);
+    let queued = $state(false);
+    onMount(() => (downloadable = canDownload()));
     let progress = $state<Progress | null>(null);
 
     $effect(() => {
@@ -99,6 +106,16 @@
         <Button onclick={() => openPlayer(itemId, title, poster)}>
             <PlayIcon class="mr-2 size-4" />
             Play
+        </Button>
+    {/if}
+    {#if downloadable}
+        <Button
+            variant="outline"
+            disabled={queued}
+            onclick={() => (queued = downloadLibrary(itemId, title, poster))}
+        >
+            <DownloadIcon class="mr-2 size-4" />
+            {queued ? "Queued" : "Download"}
         </Button>
     {/if}
 {:else if show === "summary"}

@@ -31,6 +31,22 @@ declare global {
     // WebView shells (official Android app, LG webOS). Undefined everywhere
     // else -- a normal browser never has this.
     interface Window {
+        /** The Mux Shell Android app's bridge (`mux-shell-android`); see `$lib/native-shell`. */
+        MuxNative?: {
+            version: () => number;
+            capabilities: () => string;
+            enqueue: (json: string) => string;
+            status: (app: string) => string;
+            cancel: (id: string) => void;
+            pause: (id: string) => void;
+            resume: (id: string) => void;
+            openOffline: (app: string | null) => void;
+            play: (json: string) => boolean;
+            openExternal: (json: string) => boolean;
+            defaultPlayer: () => "builtin" | "external" | "web";
+            registerApp: (json: string) => void;
+            openSettings: () => void;
+        };
         RivenNative?: {
             /** False when the human chose the "webui" player: use our own. */
             available: () => boolean;

@@ -1,5 +1,6 @@
 import { toGuid } from "$lib/utils/jellyfin-ids";
 import { directHandoffTarget, handOff } from "$lib/player/external";
+import { shellPlayDirect, shellPlayLibrary, shellPlays } from "$lib/native-shell";
 
 /**
  * Global overlay-player state.
@@ -200,10 +201,26 @@ class PlayerStore {
     resumeAt = $state<number | null>(null);
 
     open(itemId: number, title: string, poster?: string | null, startAt?: number) {
+        /*
+            Inside the Mux Shell app its own player takes over (hardware
+            decode, gestures, every audio track). If the hand-off fails --
+            the Jellyfin surface switched off, a network blip -- the overlay
+            opens as it always did rather than leaving a dead tap.
+        */
+        if (shellPlays()) {
+            void shellPlayLibrary(itemId, title, poster, startAt).then((ok) => {
+                if (!ok) this.openOverlay(itemId, title, poster, startAt);
+            });
+            return;
+        }
         if (nativePlayerAvailable()) {
             window.RivenNative!.play(toGuid(itemId));
             return;
         }
+        this.openOverlay(itemId, title, poster, startAt);
+    }
+
+    private openOverlay(itemId: number, title: string, poster?: string | null, startAt?: number) {
         this.current = {
             kind: "library",
             itemId,
@@ -229,6 +246,9 @@ class PlayerStore {
         size?: number | null;
     }) {
         const { src, title, mimeType = "video/mp4" } = options;
+
+        // The Mux Shell's player, with the page's own URL (it shares the cookies).
+        if (shellPlays() && shellPlayDirect(options)) return;
 
         /*
             The client's DEFAULT player is an external app, so this video goes
@@ -360,7 +380,7 @@ class PlayerStore {
 
         // The shell plays library titles natively; reopening the overlay
         // behind ExoPlayer would put a second, invisible player on screen.
-        if (record.target.kind === "library" && nativePlayerAvailable()) {
+        if (shellPlays() || (record.target.kind === "library" && nativePlayerAvailable())) {
             this.forget();
             return;
         }

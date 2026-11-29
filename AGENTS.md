@@ -727,3 +727,33 @@ tell which file a position was in.
 - Source order is `image`, `parent.image`, `face`, `parent.face`. TPDB's
   `face` is NOT a face -- it is a square "smart" crop, often a torso. And a
   scene's performer is the site's copy, 62% without a picture of its own.
+
+## The Mux Shell Android app (`mux-shell-android`)
+
+A lean Android WebView app around the multiplexer, with its own player and
+downloader. The page side is `$lib/native-shell.ts`; the server side is
+`$lib/server/native-shell.ts` plus `/api/native/{play,download}/...` and
+`/api/native/progress`. The contract is that repo's `Models.kt`, and
+`src/lib/__tests__/native-shell.test.ts` pins the shape this side sends.
+
+- **Inside the shell, `player.open`/`openDirect` hand over to it first** and
+  fall back to the overlay if the hand-off fails. `restore()` never reopens
+  the overlay there.
+- **Library files go over as the Jellyfin surface's STATIC stream with a
+  play-session token.** That means the original bytes and no transcode,
+  because ExoPlayer plays what a browser can't. The Jellyfin surface switched
+  off means no token route, so the endpoints answer 409 and the overlay takes
+  over.
+- **Scraped videos are played with the add-on's own `src`.** The shell's
+  player shares the WebView's cookies, so the page's URL works there and the
+  declared type travels with it.
+- **Downloads are queued with a RESOLVE URL**, which the shell calls when the
+  transfer starts and again on every resume. A playlist (HLS) source answers
+  422 instead of being saved as a text file of expiring segment URLs.
+- **Every PlayRequest carries its own download descriptor**, so the shell's
+  player offers "Download" for any add-on's video without the add-on doing
+  anything. `hostBridge` also exposes `download`/`canDownload` for an add-on
+  that wants its own button.
+- **URLs are app-relative.** The shell prefixes `/app/<slug>`. Its background
+  requests carry `X-Mux-Client`, which the multiplexer uses to avoid treating
+  them as an app switch.

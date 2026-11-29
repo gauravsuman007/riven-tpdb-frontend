@@ -1,4 +1,5 @@
 import { player } from "$lib/stores/player.svelte";
+import { canDownload, downloadDirect } from "$lib/native-shell";
 
 /**
  * What the host lends an add-on beyond its own API.
@@ -34,6 +35,19 @@ export type HostBridge = {
         resolution?: string | null;
         size?: number | null;
     }) => void;
+    /** True inside the Mux Shell app, where `download` saves to the phone. */
+    canDownload: () => boolean;
+    /** Queue a scraped video for download to the phone (Mux Shell only).
+     *  Returns false where there is nowhere to download to. */
+    download: (video: {
+        site: string;
+        videoId: string;
+        title: string;
+        poster?: string | null;
+        siteName?: string | null;
+        performer?: string | null;
+        page?: string | null;
+    }) => boolean;
 };
 
 export function hostBridge(key: string): HostBridge {
@@ -49,6 +63,9 @@ export function hostBridge(key: string): HostBridge {
             knows its key, and an add-on that forgot to pass one would produce
             requests that are silently answered by the wrong add-on.
         */
-        play: (options) => player.openDirect({ ...options, addon: key })
+        play: (options) => player.openDirect({ ...options, addon: key }),
+        // Same rule as `play`: the add-on never names itself.
+        canDownload,
+        download: (video) => downloadDirect({ ...video, addon: key })
     };
 }

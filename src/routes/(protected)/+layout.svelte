@@ -20,6 +20,7 @@
     import type { LayoutProps } from "./$types";
     import { SidebarStore, isMobileStore } from "$lib/stores/global.svelte";
     import { onMount, setContext } from "svelte";
+    import { registerWithShell } from "$lib/native-shell";
     import Header from "$lib/components/header.svelte";
     import MobileNav from "$lib/components/mobile-nav.svelte";
     import { SearchStore } from "$lib/services/search-store.svelte";
@@ -38,7 +39,11 @@
         back on the home page. The store keeps a short-lived resume point for
         exactly that; see player.svelte.ts for the age window.
     */
-    onMount(() => player.restore());
+    onMount(() => {
+        player.restore();
+        // The Mux Shell app caches how this app's downloads are shown offline.
+        registerWithShell();
+    });
 
     const searchStore = new SearchStore();
     const filterStore = new FilterStore();
