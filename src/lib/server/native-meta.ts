@@ -68,7 +68,11 @@ export function titleDetails(
         cast: art.cast.length ? art.cast : names(record.performers).length ? names(record.performers) : names(item.performers),
         directors: names(record.directors),
         poster: text(record.poster) ?? text(record.posters?.large) ?? text(record.image) ?? text(item.poster_path),
-        backdrop: art.backdrop ?? text(record.background?.full) ?? text(record.background?.large),
+        // Without a real 16:9 image: a scene's `background` is a still, but a
+        // movie's is the tall box cover, which a wide banner would butcher.
+        backdrop:
+            art.backdrop ??
+            (record.type === "Movie" ? null : (text(record.background?.full) ?? text(record.background?.large))),
         facts: [
             ["Format", record.format],
             ["SKU", record.sku],
