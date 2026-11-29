@@ -111,6 +111,14 @@ export function shellPlayDirect(options: {
     addon?: string;
     duration?: number | null;
     contextTitle?: string;
+    /**
+     * The video at its own origin, for an add-on that knows the link is
+     * PORTABLE: not bound to the IP that scraped it, and playable with the
+     * headers given. The shell then offers "direct" (and uses it away from
+     * home), skipping the home connection and the VPN. Leave it out when
+     * unsure -- a direct link that fails just falls back to the server.
+     */
+    direct?: { url: string; mimeType?: string; headers?: Record<string, string>; label?: string } | null;
 }): boolean {
     const bridge = muxNative();
     if (!bridge) return false;
@@ -123,6 +131,23 @@ export function shellPlayDirect(options: {
                 subtitle: options.contextTitle ?? null,
                 poster: options.poster ?? null,
                 parts: [{ url: options.src, mime: options.mimeType ?? null, duration: options.duration ?? null }],
+                routes: options.direct?.url
+                    ? [
+                          {
+                              id: "direct",
+                              label: options.direct.label || hostOf(options.direct.url),
+                              parts: [
+                                  {
+                                      url: options.direct.url,
+                                      mime: options.direct.mimeType ?? options.mimeType ?? null,
+                                      duration: options.duration ?? null,
+                                      headers: options.direct.headers ?? {}
+                                  }
+                              ]
+                          }
+                      ]
+                    : [],
+                directUnavailable: options.direct?.url ? null : "this add-on streams through the server (and its VPN) only",
                 // Lets the shell's player offer "Download" for any add-on's video.
                 download:
                     options.site && options.videoId
@@ -139,6 +164,14 @@ export function shellPlayDirect(options: {
         );
     } catch {
         return false;
+    }
+}
+
+function hostOf(url: string): string {
+    try {
+        return new URL(url).hostname.replace(/^www\./, "");
+    } catch {
+        return "source";
     }
 }
 

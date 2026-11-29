@@ -2,66 +2,87 @@
  * Pins the SHAPE of what the page hands the Mux Shell app, because that is
  * the part no server-side check can see (see the external-player
  * VERIFICATION note in AGENTS.md): downloads go over as a resolve URL, never
- * a media URL; folders nest under the section; and a played video carries
- * its own download descriptor so the shell's player can offer "Download".
+ * a media URL; folders nest under the section; a played video carries its own
+ * download descriptor; and an add-on's portable origin becomes a "direct"
+ * route while the server URL stays the default parts.
+ *
+ * Run: npx tsx src/lib/__tests__/native-shell.test.ts
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { downloadDirect, downloadLibrary, shellPlayDirect } from "$lib/native-shell";
+import assert from "node:assert/strict";
+import { downloadDirect, downloadLibrary, shellPlayDirect } from "../native-shell";
 
 let enqueued: string[] = [];
 let played: string[] = [];
+const g = globalThis as Record<string, unknown>;
 
-beforeEach(() => {
+function reset() {
     enqueued = [];
     played = [];
-    vi.stubGlobal("location", { pathname: "/app/riven/details/media/5" });
-    vi.stubGlobal("window", {
+    g.location = { pathname: "/app/riven/details/media/5" };
+    g.window = {
         MuxNative: {
             version: () => 1,
             defaultPlayer: () => "builtin",
             enqueue: (json: string) => (enqueued.push(json), '["x"]'),
             play: (json: string) => (played.push(json), true)
         }
-    });
+    };
+}
+
+function test(name: string, fn: () => void) {
+    reset();
+    fn();
+    console.log(`ok - ${name}`);
+}
+
+test("library title goes by resolve URL, under Library/<title>", () => {
+    assert.equal(downloadLibrary(862, "Drive", "/poster.webp"), true);
+    const req = JSON.parse(enqueued[0]);
+    assert.equal(req.app, "riven");
+    assert.equal(req.key, "media:862");
+    assert.deepEqual(req.folder, ["Library", "Drive"]);
+    assert.equal(req.section, "library");
+    assert.equal(req.resolve, "/api/native/download/media/862");
+    assert.doesNotMatch(JSON.stringify(req), /\/Videos\/|\/direct-play\//);
 });
 
-afterEach(() => vi.unstubAllGlobals());
+test("web link nests under Web links/<site>/<title>", () => {
+    downloadDirect({ site: "hs", videoId: "abc", title: "Clip", addon: "tubescraper", siteName: "hornysimp" });
+    const req = JSON.parse(enqueued[0]);
+    assert.deepEqual(req.folder, ["Web links", "hornysimp", "Clip"]);
+    assert.equal(req.section, "web");
+    assert.match(req.resolve, /^\/api\/native\/download\/direct\?/);
+    assert.ok(req.resolve.includes("addon=tubescraper"));
+});
 
-describe("Mux Shell hand-off", () => {
-    it("queues a library title by resolve URL, under Library/<title>", () => {
-        expect(downloadLibrary(862, "Drive", "/poster.webp")).toBe(true);
-        const req = JSON.parse(enqueued[0]);
-        expect(req.app).toBe("riven");
-        expect(req.key).toBe("media:862");
-        expect(req.folder).toEqual(["Library", "Drive"]);
-        expect(req.section).toBe("library");
-        expect(req.resolve).toBe("/api/native/download/media/862");
-        expect(JSON.stringify(req)).not.toMatch(/\/Videos\/|\/direct-play\//);
-    });
+test("OnlyFans gets its own section, grouped by performer", () => {
+    downloadDirect({ site: "of", videoId: "1", title: "Post", addon: "onlyfans", performer: "someone" });
+    const req = JSON.parse(enqueued[0]);
+    assert.deepEqual(req.folder, ["OnlyFans", "someone", "Post"]);
+    assert.equal(req.section, "onlyfans");
+});
 
-    it("queues a web link under Web links/<site>/<title>", () => {
-        downloadDirect({ site: "hs", videoId: "abc", title: "Clip", addon: "tubescraper", siteName: "hornysimp" });
-        const req = JSON.parse(enqueued[0]);
-        expect(req.folder).toEqual(["Web links", "hornysimp", "Clip"]);
-        expect(req.section).toBe("web");
-        expect(req.resolve).toMatch(/^\/api\/native\/download\/direct\?/);
-        expect(req.resolve).toContain("addon=tubescraper");
-    });
+test("scraped video keeps its type, carries a download, and no direct route unless offered", () => {
+    shellPlayDirect({ src: "/api/v1/x/t/v", title: "Clip", mimeType: "application/vnd.apple.mpegurl", site: "hs", videoId: "abc", addon: "tubescraper" });
+    const req = JSON.parse(played[0]);
+    assert.equal(req.parts[0].mime, "application/vnd.apple.mpegurl");
+    assert.match(req.download.resolve, /^\/api\/native\/download\/direct\?/);
+    assert.deepEqual(req.routes, []);
+    assert.ok(req.directUnavailable);
+});
 
-    it("puts OnlyFans in its own section grouped by performer", () => {
-        downloadDirect({ site: "of", videoId: "1", title: "Post", addon: "onlyfans", performer: "someone" });
-        const req = JSON.parse(enqueued[0]);
-        expect(req.folder).toEqual(["OnlyFans", "someone", "Post"]);
-        expect(req.section).toBe("onlyfans");
+test("a portable origin becomes the direct route; the server URL stays the default", () => {
+    shellPlayDirect({
+        src: "/api/v1/x/t/v",
+        title: "Clip",
+        site: "hs",
+        videoId: "abc",
+        direct: { url: "https://cdn.example.com/v.mp4", headers: { Referer: "https://example.com/" } }
     });
-
-    it("plays a scraped video with its declared type and a download descriptor", () => {
-        expect(
-            shellPlayDirect({ src: "/api/v1/x/t/v.m3u8", title: "Clip", mimeType: "application/vnd.apple.mpegurl", site: "hs", videoId: "abc", addon: "tubescraper" })
-        ).toBe(true);
-        const req = JSON.parse(played[0]);
-        expect(req.parts).toHaveLength(1);
-        expect(req.parts[0].mime).toBe("application/vnd.apple.mpegurl");
-        expect(req.download.resolve).toMatch(/^\/api\/native\/download\/direct\?/);
-    });
+    const req = JSON.parse(played[0]);
+    assert.equal(req.parts[0].url, "/api/v1/x/t/v");
+    assert.equal(req.routes[0].id, "direct");
+    assert.equal(req.routes[0].label, "cdn.example.com");
+    assert.equal(req.routes[0].parts[0].headers.Referer, "https://example.com/");
+    assert.equal(req.directUnavailable, null);
 });

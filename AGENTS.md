@@ -757,3 +757,13 @@ downloader. The page side is `$lib/native-shell.ts`; the server side is
 - **URLs are app-relative.** The shell prefixes `/app/<slug>`. Its background
   requests carry `X-Mux-Client`, which the multiplexer uses to avoid treating
   them as an app switch.
+
+### Direct routes for the Mux Shell (skipping the home connection)
+
+`/api/native/play/media/[id]` asks the backend's `/stream/direct` for every
+part and offers them as `routes: [{id:"direct"}]` only if ALL parts have a
+direct URL. Otherwise it sends `directUnavailable` with the backend's reason,
+which is usually "disabled in settings": `stream.direct_debrid_handoff` is off
+by default because the URL carries the debrid account key. An add-on can offer
+a portable origin URL through `hostBridge.play({..., direct})`. No add-on does
+yet, so scraped videos stay on the server route (and its VPN).

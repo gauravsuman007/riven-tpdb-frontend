@@ -244,6 +244,8 @@ class PlayerStore {
         duration?: number | null;
         resolution?: string | null;
         size?: number | null;
+        /** Portable origin URL; only the Mux Shell uses it (see `shellPlayDirect`). */
+        direct?: { url: string; mimeType?: string; headers?: Record<string, string>; label?: string } | null;
     }) {
         const { src, title, mimeType = "video/mp4" } = options;
 

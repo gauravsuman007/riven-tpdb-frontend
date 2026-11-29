@@ -144,3 +144,49 @@ export async function isPlaylist(fetcher: Fetch, path: string): Promise<boolean>
 
 export const libraryKey = (itemId: number) => `media:${itemId}`;
 export const directKey = (addon: string, site: string, videoId: string) => `direct:${addon}:${site}:${videoId}`;
+
+/**
+ * The same files straight from the debrid CDN, when the backend allows it
+ * (`stream.direct_debrid_handoff`, and a provider whose links are not bound
+ * to the fetching client). Away from home this is the whole point: the video
+ * never crosses the home connection. Either every part has a direct URL or
+ * the title has no direct route -- a timeline that switches route mid-way
+ * would be two different failure modes in one film.
+ */
+export async function libraryDirectRoute(
+    fetcher: Fetch,
+    locals: App.Locals,
+    itemId: number,
+    parts: ShellPart[]
+): Promise<{ route: { id: "direct"; label: string; parts: { url: string; duration: number | null; title: string }[] } | null; reason: string | null }> {
+    try {
+        const answers = await Promise.all(
+            parts.map((_, i) =>
+                fetcher(`${locals.backendUrl}/api/v1/stream/direct/${itemId}?part=${i}`, {
+                    headers: { "x-api-key": locals.apiKey }
+                }).then(async (r) => (r.ok ? ((await r.json()) as { url?: string | null; reason?: string | null }) : { reason: `backend answered ${r.status}` }))
+            )
+        );
+
+        const missing = answers.find((a) => !a.url);
+        if (missing) return { route: null, reason: missing.reason ?? "the provider does not allow direct playback" };
+
+        let label = "debrid CDN";
+        try {
+            label = new URL(answers[0].url!).hostname.replace(/^www\./, "");
+        } catch {
+            /* keep the generic label */
+        }
+
+        return {
+            route: {
+                id: "direct",
+                label,
+                parts: parts.map((part, i) => ({ url: answers[i].url!, duration: part.duration, title: part.title }))
+            },
+            reason: null
+        };
+    } catch {
+        return { route: null, reason: "could not ask the backend for a direct link" };
+    }
+}

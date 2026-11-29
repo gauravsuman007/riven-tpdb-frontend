@@ -34,6 +34,9 @@ export type HostBridge = {
         duration?: number | null;
         resolution?: string | null;
         size?: number | null;
+        /** The video at its own origin, if the add-on knows it is portable
+         *  (see `shellPlayDirect`). Lets the Mux Shell skip the home link. */
+        direct?: { url: string; mimeType?: string; headers?: Record<string, string>; label?: string } | null;
     }) => void;
     /** True inside the Mux Shell app, where `download` saves to the phone. */
     canDownload: () => boolean;

@@ -1,6 +1,6 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { libraryKey, libraryParts } from "$lib/server/native-shell";
+import { libraryDirectRoute, libraryKey, libraryParts } from "$lib/server/native-shell";
 import { getProgress, TICKS_PER_SECOND } from "$lib/server/playback-progress";
 
 /**
@@ -27,6 +27,10 @@ export const GET: RequestHandler = async ({ params, locals, url, fetch }) => {
         if (stored && !stored.played) startAt = stored.positionTicks / TICKS_PER_SECOND;
     }
 
+    // Asked every time: the shell decides whether to use it (away from home,
+    // or the person's choice), so it needs to know what is possible.
+    const direct = await libraryDirectRoute(fetch, locals, itemId, plan.parts);
+
     return json({
         app: "",
         key: libraryKey(itemId),
@@ -38,6 +42,8 @@ export const GET: RequestHandler = async ({ params, locals, url, fetch }) => {
             title: part.title
         })),
         startAt: startAt !== null && Number.isFinite(startAt) ? startAt : null,
-        progressUrl: "/api/native/progress"
+        progressUrl: "/api/native/progress",
+        routes: direct.route ? [direct.route] : [],
+        directUnavailable: direct.reason
     });
 };
