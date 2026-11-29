@@ -1,4 +1,5 @@
 <script lang="ts">
+    import LibraryOverview from "$lib/components/settings/library-overview.svelte";
     import { Skeleton } from "$lib/components/ui/skeleton/index.js";
     import { streamed, type Streamed } from "$lib/streamed.svelte";
     import type { DashboardData } from "$lib/dashboard";
@@ -258,6 +259,8 @@
 
 <div class="flex flex-col">
     <h1 class="mb-8 text-2xl font-bold tracking-tight">Media Library Statistics</h1>
+
+    <LibraryOverview />
 
     <section class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         {@render KPICard({

@@ -3,6 +3,7 @@
     import { Badge } from "$lib/components/ui/badge/index.js";
     import { cn } from "$lib/utils";
     import { describeState } from "$lib/utils/item-state";
+    import { deviceDownloads } from "$lib/stores/device-downloads.svelte";
     import { openPlayer } from "$lib/stores/player.svelte";
     import { imdbRating } from "$lib/stores/imdb.svelte";
 
@@ -80,7 +81,11 @@
 
     // A card can offer playback only once the file exists and Riven knows
     // the item -- the stream endpoints are keyed on the Riven id, not TPDB's.
-    let canPlay = $derived(!!data.riven_id && describeState(data.state).available);
+    // A copy on this device plays whatever state the server's copy is in.
+    let canPlay = $derived(
+        !!data.riven_id &&
+            (describeState(data.state).available || !!deviceDownloads.library(data.riven_id)?.playable)
+    );
     let stateColor = $derived(data.state ? describeState(data.state).barColor : null);
 
     // Only TPDB titles have one; the uuid shape keeps TMDB's numeric ids out.

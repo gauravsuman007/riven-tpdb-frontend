@@ -40,6 +40,26 @@ const UNKNOWN: StateDisplay = {
 };
 
 const STATES: Record<string, StateDisplay> = {
+    // Not database states: the backend reports these for a downloaded title
+    // whose release the debrid provider has since deleted.
+    RedownloadPending: {
+        label: "Redownload pending",
+        variant: "error",
+        available: false,
+        inProgress: false,
+        description:
+            "Your debrid provider deleted this release. It is waiting to be sent again; the nightly scan does this a few at a time.",
+        barColor: "bg-orange-500"
+    },
+    Redownloading: {
+        label: "Redownloading",
+        variant: "default",
+        available: false,
+        inProgress: true,
+        description:
+            "Your debrid provider is downloading this release again. It can take hours, or longer when few people share it.",
+        barColor: "bg-violet-500"
+    },
     Completed: {
         label: "Available",
         variant: "success",
