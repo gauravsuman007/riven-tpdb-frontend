@@ -110,92 +110,89 @@ async function maintainCacheSize(cache: Cache): Promise<void> {
     }
 }
 
-async function handleGeneralRequest(request: Request, url: URL): Promise<Response> {
-    const cache = await caches.open(CACHE);
+/*
+    THIS ORIGIN IS SHARED. Behind the multiplexer every app is served from one
+    address, and a bare path goes to whichever app is active. So a request for
+    one of our files can be answered by ANOTHER app, with its own web page and
+    a 200. This worker used to store that: installing while Stremio was active
+    saved Stremio's page as every one of our scripts, and from then on no page
+    here ran its JavaScript -- a library title showed "Request", buttons did
+    nothing, and a normal reload never recovered.
 
-    if (ASSETS.includes(url.pathname)) {
-        const cachedResponse = await cache.match(url.pathname);
-        if (cachedResponse) {
-            return cachedResponse;
-        }
-    }
+    So: only our own build files are handled, a reply is stored or served only
+    if it is really the kind of file asked for, and everything else (other
+    apps, pages, API calls, video) is left alone.
+*/
+const OURS = new Set(ASSETS);
 
-    try {
-        const response = await fetch(request);
+function isGenuine(pathname: string, response: Response): boolean {
+    if (response.status !== 200) return false;
 
-        if (!(response instanceof Response)) {
-            throw new Error("Invalid response from fetch");
-        }
+    const type = (response.headers.get("content-type") ?? "").toLowerCase();
 
-        if (response.status === 200 && shouldCacheResponse(url, response)) {
-            cache.put(request, response.clone());
-        }
+    if (/\.m?js$/.test(pathname)) return type.includes("javascript");
+    if (/\.css$/.test(pathname)) return type.includes("text/css");
 
-        return response;
-    } catch (err) {
-        console.error(`Fetch failed for ${request.url}:`, err);
-
-        const cachedResponse = await cache.match(request);
-        if (cachedResponse) {
-            return cachedResponse;
-        }
-
-        throw err;
-    }
+    return !type.includes("text/html") || /\.html?$/.test(pathname);
 }
 
-function shouldCacheResponse(url: URL, response: Response): boolean {
-    if (ASSETS.includes(url.pathname)) {
-        return true;
+async function handleAsset(request: Request, url: URL): Promise<Response> {
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(url.pathname);
+
+    if (cached) {
+        if (isGenuine(url.pathname, cached)) return cached;
+        await cache.delete(url.pathname);
     }
 
-    const cacheControl = response.headers.get("cache-control");
-    if (cacheControl && (cacheControl.includes("public") || cacheControl.includes("max-age"))) {
-        return true;
-    }
+    let response = await fetch(request);
 
-    return false;
+    // The browser's own cache may hold the wrong reply too: ask the server.
+    if (!isGenuine(url.pathname, response)) response = await fetch(request.url, { cache: "reload" });
+
+    if (isGenuine(url.pathname, response)) await cache.put(url.pathname, response.clone());
+
+    return response;
 }
 
 self.addEventListener("install", (event) => {
-    console.log(`Service Worker ${version} installing...`);
-
     async function addFilesToCache(): Promise<void> {
-        try {
-            const cache = await caches.open(CACHE);
-            await cache.addAll(ASSETS);
-            await caches.open(EXTERNAL_IMAGES_CACHE);
-            console.log(`Service Worker ${version} installed successfully`);
-        } catch (err) {
-            console.error("Failed to cache assets during install:", err);
-            throw err;
+        const cache = await caches.open(CACHE);
+        const queue = [...ASSETS];
+
+        async function worker(): Promise<void> {
+            for (let path = queue.pop(); path !== undefined; path = queue.pop()) {
+                const response = await fetch(path, { cache: "reload" });
+
+                // One wrong file fails the install: it is tried again later,
+                // and the page works from the network until then.
+                if (!isGenuine(path, response)) throw new Error(`Wrong reply for ${path}`);
+
+                await cache.put(path, response);
+            }
         }
+
+        await Promise.all(Array.from({ length: 6 }, worker));
+        await caches.open(EXTERNAL_IMAGES_CACHE);
+        // Replace a broken predecessor now, not when every tab has closed.
+        await self.skipWaiting();
     }
 
     event.waitUntil(addFilesToCache());
 });
 
 self.addEventListener("activate", (event) => {
-    console.log(`Service Worker ${version} activating...`);
-
     async function deleteOldCaches(): Promise<void> {
-        try {
-            const cacheNames = await caches.keys();
-            const currentCaches = new Set([CACHE, EXTERNAL_IMAGES_CACHE]);
+        const current = new Set([CACHE, EXTERNAL_IMAGES_CACHE]);
+        const names = await caches.keys();
 
-            const deletePromises = cacheNames
-                .filter((cacheName) => !currentCaches.has(cacheName))
-                .map((cacheName) => {
-                    console.log(`Deleting old cache: ${cacheName}`);
-                    return caches.delete(cacheName);
-                });
-
-            await Promise.all(deletePromises);
-            console.log(`Service Worker ${version} activated successfully`);
-        } catch (err) {
-            console.error("Failed to delete old caches:", err);
-            throw err;
-        }
+        await Promise.all(
+            names
+                // Only our own: other apps keep caches on this origin too.
+                .filter((name) => /^(cache|external-images)-\d+$/.test(name) && !current.has(name))
+                .map((name) => caches.delete(name))
+        );
+        await self.clients.claim();
     }
 
     event.waitUntil(deleteOldCaches());
@@ -204,15 +201,16 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
     if (event.request.method !== "GET") return;
 
-    async function respond(): Promise<Response> {
-        const url = new URL(event.request.url);
+    const url = new URL(event.request.url);
 
-        if (isExternalImageDomain(url) && isImageRequest(event.request, url)) {
-            return handleExternalImageRequest(event.request);
-        }
-
-        return handleGeneralRequest(event.request, url);
+    if (isExternalImageDomain(url) && isImageRequest(event.request, url)) {
+        event.respondWith(handleExternalImageRequest(event.request));
+        return;
     }
 
-    event.respondWith(respond());
+    if (url.origin === self.location.origin && OURS.has(url.pathname)) {
+        event.respondWith(handleAsset(event.request, url));
+    }
+
+    // Anything else is not ours to answer or to keep.
 });
