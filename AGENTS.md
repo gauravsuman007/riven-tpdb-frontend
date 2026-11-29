@@ -786,3 +786,11 @@ the app's screen. Do not add download UI or badges here.
 - **Never derive the app's mount from `location`**: over the Internet address
   the multiplexer serves bare paths. `+layout.server.ts` passes `x-mux-base`,
   and `mountRequest` prefixes every URL handed to the app.
+
+## Deleting titles
+
+`media/riven/item-delete.svelte` is the one delete control (title pages and
+the library's selection bar), so the confirmation says the same everywhere.
+The library has an explicit **Select** mode: tick boxes that show only on hover
+do not exist on a phone. The backend's `/items/remove` also takes the title
+out of the redownload queue and cancels its unfinished TorBox downloads.

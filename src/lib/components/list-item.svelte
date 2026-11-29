@@ -19,6 +19,7 @@
         type = $bindable<string | undefined>(),
         isSelectable = false,
         selectStore = undefined,
+        selecting = false,
         class: className = ""
     } = $props();
 
@@ -113,9 +114,10 @@
         rating={data.rating}
         {imdb}
         {isSelectable}
+        {selecting}
         isSelected={isSelectable && !!data.riven_id && selectStore?.has(data.riven_id!)}
         onSelectToggle={() => data.riven_id && selectStore?.toggle(data.riven_id!)}
-        onPlay={canPlay ? () => openPlayer(data.riven_id, data.title, data.poster_path) : undefined}
+        onPlay={canPlay && !selecting ? () => openPlayer(data.riven_id, data.title, data.poster_path) : undefined}
         {stateColor}>
         {#snippet topRight()}
             {#if data.badge}
@@ -129,7 +131,16 @@
     </PortraitCard>
 {/snippet}
 
-{#if mediaURL}
+{#if selecting && data.riven_id}
+    <!-- Selecting: the whole poster ticks, and nothing navigates. -->
+    <button
+        type="button"
+        class={cn(containerClasses, "text-left")}
+        aria-pressed={!!selectStore?.has(data.riven_id)}
+        onclick={() => selectStore?.toggle(data.riven_id)}>
+        <div class="pointer-events-none">{@render cardContent()}</div>
+    </button>
+{:else if mediaURL}
     <!-- svelte-ignore svelte/no-navigation-without-resolve -->
     <a href={mediaURL} class={containerClasses}>
         {@render cardContent()}

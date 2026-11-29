@@ -1,4 +1,6 @@
 <script lang="ts">
+    import ItemDelete from "$lib/components/media/riven/item-delete.svelte";
+    import TrashIcon from "@lucide/svelte/icons/trash-2";
     import type { PageData, ActionData } from "./$types";
     import { streamed } from "$lib/streamed.svelte";
     import { enhance } from "$app/forms";
@@ -244,6 +246,18 @@
                                 {requested ? "Queued in Riven" : "Request"}
                             </Button>
                         </form>
+                    {/if}
+
+                    {#if libraryState?.riven_id}
+                        <ItemDelete
+                            title={item.title}
+                            ids={[libraryState.riven_id]}
+                            variant="outline"
+                            size="default"
+                            class="text-red-400 hover:bg-red-500/15 hover:text-red-300">
+                            <TrashIcon class="mr-2 size-4" />
+                            Delete
+                        </ItemDelete>
                     {/if}
 
                     <!--

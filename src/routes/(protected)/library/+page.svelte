@@ -25,7 +25,8 @@
     import ListChecks from "@lucide/svelte/icons/list-checks";
     import * as Select from "$lib/components/ui/select/index.js";
     import { ItemStore } from "$lib/stores/library-items.svelte";
-    import { reset_items, retry_items, remove_items, suggest } from "./library.remote";
+    import { reset_items, retry_items, suggest } from "./library.remote";
+    import ItemDelete from "$lib/components/media/riven/item-delete.svelte";
     import { EMPTY_SUGGESTIONS, type Suggestions } from "$lib/suggestions";
     import * as Pagination from "$lib/components/ui/pagination/index.js";
     import Loading2Circle from "@lucide/svelte/icons/loader-2";
@@ -195,6 +196,18 @@
     /** Every item on this page, for the select-all control. */
     const pageIds = $derived(items.map((item) => item.riven_id).filter(Boolean) as number[]);
     const allSelected = $derived(pageIds.length > 0 && pageIds.every((id) => itemsStore.has(id)));
+
+    /*
+        Selection mode. The tick boxes used to appear only on hover, which a
+        phone does not have, so selecting several titles was not findable.
+    */
+    let selectMode = $state(false);
+    const selecting = $derived(selectMode || itemsStore.count > 0);
+
+    function leaveSelection() {
+        itemsStore.clear();
+        selectMode = false;
+    }
 
     function toggleAll() {
         if (allSelected) {
@@ -406,6 +419,20 @@
                     <span class="h-px w-8 bg-zinc-800"></span>
                     <span class="text-primary font-mono text-sm"
                         >{totalItems.toLocaleString()} items</span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        aria-pressed={selecting}
+                        onclick={() => (selecting ? leaveSelection() : (selectMode = true))}>
+                        {selecting ? "Done" : "Select"}
+                    </Button>
+                    {#if selecting}
+                        <Button variant="outline" size="sm" onclick={toggleAll}>
+                            {allSelected ? "Unselect all" : "Select all on this page"}
+                        </Button>
+                    {/if}
                 </div>
             </div>
 
@@ -652,6 +679,7 @@
                         indexer={item.indexer}
                         type={item.type}
                         isSelectable
+                        {selecting}
                         selectStore={itemsStore}
                         class="w-full" />
                 </div>
@@ -758,7 +786,7 @@
         {#if itemsStore.count > 0}
             <div
                 transition:fly={{ y: 100, duration: 400, easing: cubicOut }}
-                class="fixed bottom-8 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-3xl border border-white/10 bg-zinc-900/80 p-2 pl-4 shadow-2xl backdrop-blur-xl">
+                class="fixed bottom-28 left-1/2 z-[60] flex w-max max-w-[96vw] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-3xl md:bottom-8 border border-white/10 bg-zinc-900/80 p-2 pl-4 shadow-2xl backdrop-blur-xl">
                 <div class="mr-4 flex items-center gap-3">
                     <div
                         class="bg-primary/20 text-primary flex h-8 w-8 items-center justify-center rounded-xl text-sm font-bold">
@@ -827,27 +855,17 @@
                         }
                     })}
 
-                    {@render actionButton(
-                        "Remove",
-                        { component: Trash },
-                        async () => {
-                            actionInProgress = true;
-                            try {
-                                await remove_items({
-                                    ids: itemsStore.items.map((id) => id.toString())
-                                });
-                                toast.success(`Removed ${itemsStore.count} items`);
-                                itemsStore.clear();
-                                await invalidateAll();
-                            } catch (e) {
-                                if (e instanceof Error) toast.error(`Error: ${e.message}`);
-                                else toast.error("An unknown error occurred");
-                            } finally {
-                                actionInProgress = false;
-                            }
-                        },
-                        "destructive"
-                    )}
+                    <ItemDelete
+                        title={null}
+                        ids={itemsStore.items}
+                        class="h-9 gap-2 rounded-xl px-3 text-red-400 hover:bg-red-500/20 hover:text-red-300"
+                        onDeleted={async () => {
+                            leaveSelection();
+                            await invalidateAll();
+                        }}>
+                        <Trash class="h-3.5 w-3.5" />
+                        Delete
+                    </ItemDelete>
 
                     <div class="mx-1 h-8 w-px bg-white/10"></div>
 
@@ -855,7 +873,7 @@
                         variant="ghost"
                         size="icon"
                         class="h-9 w-9 rounded-xl hover:bg-white/10"
-                        onclick={() => itemsStore.clear()}>
+                        onclick={leaveSelection}>
                         <X class="h-4 w-4" />
                     </Button>
                 </div>

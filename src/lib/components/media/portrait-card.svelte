@@ -14,6 +14,8 @@
         selected?: boolean;
         isSelectable?: boolean;
         isSelected?: boolean;
+        /** Selection mode: the tick box shows without hover. */
+        selecting?: boolean;
         onSelectToggle?: () => void;
         class?: string;
         topRight?: Snippet;
@@ -48,6 +50,7 @@
         selected = false,
         isSelectable = false,
         isSelected = false,
+        selecting = false,
         onSelectToggle,
         class: className,
         topRight,
@@ -136,7 +139,8 @@
                     "absolute top-3 left-3 z-30 flex h-6 w-6 items-center justify-center rounded-full border transition-all duration-200",
                     isSelected
                         ? "border-primary bg-primary text-primary-foreground scale-110"
-                        : "border-white/30 bg-black/20 opacity-0 group-hover:opacity-100 hover:border-white/50 hover:bg-black/40"
+                        : "border-white/30 bg-black/20 opacity-0 group-hover:opacity-100 hover:border-white/50 hover:bg-black/40",
+                    selecting && !isSelected && "border-white/80 bg-black/60 opacity-100"
                 )}
                 aria-label="Select item">
                 {#if isSelected}

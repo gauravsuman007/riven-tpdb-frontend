@@ -1,4 +1,8 @@
 <script lang="ts">
+    import ItemDelete from "$lib/components/media/riven/item-delete.svelte";
+    import TrashIcon from "@lucide/svelte/icons/trash-2";
+    import { goto } from "$app/navigation";
+    import { resolve } from "$app/paths";
     /**
      * A library title with no external record behind it.
      *
@@ -95,6 +99,17 @@
                 {#if playable}
                     <KeepOnDisk id={item.id} title={item.title} class="w-fit" />
                 {/if}
+
+                <ItemDelete
+                    title={item.title}
+                    ids={[item.id]}
+                    variant="outline"
+                    size="default"
+                    class="w-fit text-red-400 hover:bg-red-500/15 hover:text-red-300"
+                    onDeleted={() => goto(resolve("/library"), { invalidateAll: true })}>
+                    <TrashIcon class="mr-2 size-4" />
+                    Delete
+                </ItemDelete>
 
                 <!--
                     The whole reason this page exists. An item lands here
