@@ -794,3 +794,7 @@ the library's selection bar), so the confirmation says the same everywhere.
 The library has an explicit **Select** mode: tick boxes that show only on hover
 do not exist on a phone. The backend's `/items/remove` also takes the title
 out of the redownload queue and cancels its unfinished TorBox downloads.
+- **Offline details:** `/api/native/meta/{media/[id],creator/[handle]}` answer
+  the app's `Details` shape (`$lib/server/native-meta.ts`). Cast is NAMES
+  ONLY, by the owner's instruction. OnlyFans downloads carry the creator's
+  handle (from `/x/onlyfans/{handle}`); web links use the Library section.

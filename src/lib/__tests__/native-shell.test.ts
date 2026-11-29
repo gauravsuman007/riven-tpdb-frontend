@@ -50,16 +50,19 @@ test("web link nests under Web links/<site>/<title>", () => {
     downloadDirect({ site: "hs", videoId: "abc", title: "Clip", addon: "tubescraper", siteName: "hornysimp" });
     const req = JSON.parse(enqueued[0]);
     assert.deepEqual(req.folder, ["Web links", "hornysimp", "Clip"]);
-    assert.equal(req.section, "web");
+    assert.equal(req.section, "library");
     assert.match(req.resolve, /^\/api\/native\/download\/direct\?/);
     assert.ok(req.resolve.includes("addon=tubescraper"));
 });
 
 test("OnlyFans gets its own section, grouped by performer", () => {
+    g.location = { pathname: "/x/onlyfans/some.one" };
     downloadDirect({ site: "of", videoId: "1", title: "Post", addon: "onlyfans", performer: "someone" });
     const req = JSON.parse(enqueued[0]);
     assert.deepEqual(req.folder, ["OnlyFans", "someone", "Post"]);
     assert.equal(req.section, "onlyfans");
+    assert.equal(req.meta.performer, "someone");
+    assert.equal(req.meta.creator, "some.one");
 });
 
 test("scraped video keeps its type, carries a download, and no direct route unless offered", () => {
@@ -120,4 +123,22 @@ test("behind the multiplexer at bare paths, the server's mount names the app and
     setShellBase("https://evil/app/x");
     assert.equal(mountRequest({ resolve: "/a" }).resolve, "/a");
     setShellBase("");
+});
+
+import { creatorDetails, titleDetails } from "../server/native-meta";
+
+test("download details carry names, never performer pictures", () => {
+    const d = titleDetails(
+        { title: "item", poster_path: "/p.webp", genres: ["g"] },
+        { title: "T", duration: 5000, rating: 0, site: { name: "S", parent: { name: "N" } }, tags: [{ name: "a" }],
+          performers: [{ name: "P", image: "https://x/p.jpg", face: "https://x/f.jpg" }], directors: [{ name: "D" }], poster: "https://x/poster.jpg" },
+        { imdb_rating: 7.1, imdb_votes: 10 },
+        { backdrop: "/art/wide?u=z", cast: [] }
+    );
+    assert.deepEqual([d.title, d.runtime, d.rating, d.studio, d.network, d.imdbRating], ["T", 5000, null, "S", "N", 7.1]);
+    assert.deepEqual([d.tags, d.cast, d.directors], [["a"], ["P"], ["D"]]);
+    assert.doesNotMatch(JSON.stringify(d), /p\.jpg|f\.jpg/);
+    const c = creatorDetails({ handle: "h", display_name: "Name", avatar_url: "/a", videos_count: 1200 });
+    assert.equal(c.poster, "/a");
+    assert.deepEqual(c.facts, [{ label: "Videos", value: "1,200" }]);
 });

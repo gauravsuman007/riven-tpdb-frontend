@@ -15,8 +15,8 @@ const MANIFEST = {
     name: "Riven TPDB",
     color: "#f59e0b",
     sections: [
+        // Library titles and web links together.
         { id: "library", label: "Library", sort: "title" },
-        { id: "web", label: "Web links", groupBy: "meta.site", sort: "downloadedAt" },
         { id: "onlyfans", label: "OnlyFans", groupBy: "meta.performer", sort: "downloadedAt" }
     ],
     actions: [
@@ -289,6 +289,13 @@ type DirectVideo = {
     performer?: string | null;
 };
 
+/** The handle in `/x/onlyfans/{handle}`, where an OnlyFans video is played from. */
+function creatorHandle(): string | null {
+    if (typeof location === "undefined") return null;
+    const found = /\/x\/onlyfans\/([^/?#]+)/.exec(location.pathname)?.[1];
+    return found ? decodeURIComponent(found) : null;
+}
+
 /** The same for a scraped video. `siteName` names its folder under "Web links". */
 function directDownload(video: DirectVideo) {
     const onlyfans = video.addon === "onlyfans";
@@ -302,11 +309,14 @@ function directDownload(video: DirectVideo) {
         title: video.title,
         folder: [onlyfans ? "OnlyFans" : "Web links", group, video.title],
         poster: video.poster ?? null,
-        section: onlyfans ? "onlyfans" : "web",
+        section: onlyfans ? "onlyfans" : "library",
         resolve: `/api/native/download/direct?${query}`,
         meta: {
             site: group,
-            performer: video.performer ?? null,
+            performer: onlyfans ? group : (video.performer ?? null),
+            // The creator's address, for their profile offline.
+            creator: onlyfans ? creatorHandle() : null,
+            source: video.siteName || video.site,
             page:
                 video.page ??
                 (typeof location !== "undefined" ? location.pathname.replace(/^\/app\/[^/]+/, "") : null)
