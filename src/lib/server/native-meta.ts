@@ -25,6 +25,10 @@ export interface DownloadDetails {
     poster: string | null;
     backdrop: string | null;
     facts: { label: string; value: string }[];
+    /** Creators only: what goes under the name on their page. */
+    handle?: string | null;
+    verified?: boolean;
+    sites?: number | null;
 }
 
 type Json = Record<string, any>;
@@ -104,6 +108,9 @@ export function creatorDetails(account: Json): DownloadDetails {
         directors: [],
         poster: text(account.avatar_url),
         backdrop: text(account.header_url),
+        handle: text(account.of_username) ?? text(account.handle),
+        verified: !!account.is_verified,
+        sites: positive(account.source_count),
         facts: [
             text(account.location) ? { label: "Location", value: String(account.location) } : null,
             text(account.of_url) ? { label: "Profile", value: String(account.of_url) } : null,
