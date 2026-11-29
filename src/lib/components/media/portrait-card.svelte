@@ -4,7 +4,6 @@
     import Check from "@lucide/svelte/icons/check";
     import { cn } from "$lib/utils";
     import Play from "@lucide/svelte/icons/play";
-    import DownloadedBadge from "$lib/components/media/downloaded-badge.svelte";
     import RatingBadge from "$lib/components/media/rating-badge.svelte";
     import type { Snippet } from "svelte";
 
@@ -40,8 +39,6 @@
          * a bar that is always present would stop meaning anything.
          */
         stateColor?: string | null;
-        /** The library item this poster is, for the "downloaded" badge. */
-        libraryId?: number | null;
     }
 
     let {
@@ -58,8 +55,7 @@
         rating = null,
         imdb = null,
         onPlay,
-        stateColor = null,
-        libraryId = null
+        stateColor = null
     }: Props = $props();
 </script>
 
@@ -148,8 +144,6 @@
                 {/if}
             </button>
         {/if}
-
-        <DownloadedBadge itemId={libraryId} />
 
         <!-- Top Right Slot -->
         {#if topRight}

@@ -104,7 +104,6 @@
     <PortraitCard
         title={data.title}
         {subtitle}
-        libraryId={data.riven_id ?? (indexer === "riven" ? Number(data.id) : null)}
         image={data.poster_path}
         rating={data.rating}
         {imdb}

@@ -49,6 +49,8 @@ declare global {
             /** This phone's downloads for an app, as JSON. Shell 0.2.0 and later. */
             downloads?: (app: string) => string;
             playDownload?: (id: string) => boolean;
+            /** True when a downloaded copy has taken over. Shell 0.3.0 and later. */
+            playLocal?: (app: string, key: string, startAt: number) => boolean;
             /** A short native toast. Shell 0.1.1 and later. */
             notify?: (text: string) => void;
             /** A native dialog that stays until dismissed. Shell 0.1.2 and later. */

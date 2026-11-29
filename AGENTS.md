@@ -775,13 +775,14 @@ only when it's about to play direct. That route calls the add-on's
 skips the VPN. It needs add-on builds that include `/app_source`; an older
 add-on answers 404, which reads as "update the add-on".
 
-## Device downloads (Mux Shell 0.2.0)
+## Device downloads (Mux Shell)
 
-- Downloads live on the PHONE. The page reads them over the bridge
-  (`$lib/stores/device-downloads.svelte.ts`), so `/downloads`, the sidebar
-  entry and the poster badges exist only inside the app and differ per device.
-  Not in `NAV_ITEMS`: the television reads that.
-- `downloaded-badge.svelte` goes wherever a poster knows its library id.
+KEEP THIS IN THE ANDROID APP (owner's instruction). The app lists downloads,
+draws the poster badges onto our pages, fetches direct from TorBox or a web
+source using the play and direct-source endpoints, and plays local copies.
+This side only: shows Download / Downloaded on the title page, asks
+`playLocal` before preparing a stream, and has a stub `/downloads` that opens
+the app's screen. Do not add download UI or badges here.
 - **Never derive the app's mount from `location`**: over the Internet address
   the multiplexer serves bare paths. `+layout.server.ts` passes `x-mux-base`,
   and `mountRequest` prefixes every URL handed to the app.

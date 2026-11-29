@@ -126,6 +126,13 @@ export async function shellPlayLibrary(
     const bridge = muxNative();
     if (!bridge) return false;
 
+    // A copy on this phone wins, and needs nothing prepared by the server.
+    try {
+        if (bridge.playLocal?.(slug(), `media:${itemId}`, startAt ?? -1)) return true;
+    } catch {
+        /* an older shell */
+    }
+
     const query = new URLSearchParams({ title });
     if (poster) query.set("poster", poster);
     if (startAt !== undefined && Number.isFinite(startAt)) query.set("startAt", String(startAt));

@@ -17,10 +17,9 @@
     import PlayIcon from "@lucide/svelte/icons/play";
     import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
     import DownloadIcon from "@lucide/svelte/icons/download";
-    import { canDownload, downloadLibrary, muxNative } from "$lib/native-shell";
+    import { canDownload, downloadLibrary, openDownloads } from "$lib/native-shell";
     import { deviceDownloads, percent } from "$lib/stores/device-downloads.svelte";
     import CheckIcon from "@lucide/svelte/icons/check";
-    import { resolve } from "$app/paths";
     import { onMount } from "svelte";
     import { formatBytes } from "$lib/helpers";
     import { openPlayer } from "$lib/stores/player.svelte";
@@ -118,19 +117,12 @@
         </Button>
     {/if}
     {#if onDevice}
-        {#if onDevice.state === "done"}
-            <Button variant="outline" href={resolve("/downloads")}>
+        <!-- Play above already uses this copy; the app's screen manages it. -->
+        <Button variant="outline" onclick={() => openDownloads()}>
+            {#if onDevice.state === "done"}
                 <CheckIcon class="mr-2 size-4 text-emerald-500" />
                 Downloaded
-            </Button>
-        {:else}
-            {#if onDevice.playable}
-                <Button variant="outline" onclick={() => muxNative()?.playDownload?.(onDevice.id)}>
-                    <PlayIcon class="mr-2 size-4" />
-                    Play download
-                </Button>
-            {/if}
-            <Button variant="outline" href={resolve("/downloads")}>
+            {:else}
                 <DownloadIcon class="mr-2 size-4" />
                 {onDevice.state === "paused"
                     ? "Paused"
@@ -138,8 +130,8 @@
                       ? "Download stopped"
                       : "Downloading"}
                 {percent(onDevice)}%
-            </Button>
-        {/if}
+            {/if}
+        </Button>
     {:else if downloadable}
         <Button variant="outline" disabled={queued} onclick={startDownload}>
             <DownloadIcon class="mr-2 size-4" />
