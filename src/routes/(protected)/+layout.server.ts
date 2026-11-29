@@ -3,7 +3,7 @@ import { getLockState } from "$lib/server/app-lock";
 import { listAddons, type AddonNav } from "$lib/addons";
 import { getHiddenNav } from "$lib/server/nav-prefs";
 
-export const load = (async ({ locals, fetch }) => {
+export const load = (async ({ locals, fetch, request }) => {
     const lock = locals.user
         ? getLockState(locals.user.id)
         : { enabled: false, timeoutMinutes: 10 };
@@ -29,6 +29,12 @@ export const load = (async ({ locals, fetch }) => {
 
     return {
         user: locals.user,
+        /*
+            Where the multiplexer mounts this app. Only it knows: the prefix is
+            stripped before the request gets here, and over the Internet address
+            the browser's own path does not show it either.
+        */
+        muxBase: request.headers.get("x-mux-base") ?? "",
         addonNav,
         /*
             Loaded server-side rather than fetched by the sidebar, so a

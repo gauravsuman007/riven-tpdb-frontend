@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DownloadedBadge from "$lib/components/media/downloaded-badge.svelte";
     import type { PageData, ActionData } from "./$types";
     import { streamed } from "$lib/streamed.svelte";
     import { enhance } from "$app/forms";
@@ -137,10 +138,13 @@
         class="relative z-10 mx-auto flex w-full max-w-[1400px] flex-col gap-10 px-6 pt-10 pb-24 md:px-12 md:pt-20">
         <div class="flex flex-col gap-8 md:flex-row">
             {#if poster}
-                <img
-                    src={poster}
-                    alt={item.title}
-                    class="w-56 shrink-0 self-start rounded-2xl shadow-2xl shadow-black/50" />
+                <div class="relative w-56 shrink-0 self-start">
+                    <img
+                        src={poster}
+                        alt={item.title}
+                        class="w-full rounded-2xl shadow-2xl shadow-black/50" />
+                    <DownloadedBadge itemId={libraryState?.riven_id} />
+                </div>
             {/if}
 
             <div class="flex flex-col gap-4">

@@ -17,7 +17,10 @@
     import PlayIcon from "@lucide/svelte/icons/play";
     import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
     import DownloadIcon from "@lucide/svelte/icons/download";
-    import { canDownload, downloadLibrary } from "$lib/native-shell";
+    import { canDownload, downloadLibrary, muxNative } from "$lib/native-shell";
+    import { deviceDownloads, percent } from "$lib/stores/device-downloads.svelte";
+    import CheckIcon from "@lucide/svelte/icons/check";
+    import { resolve } from "$app/paths";
     import { onMount } from "svelte";
     import { formatBytes } from "$lib/helpers";
     import { openPlayer } from "$lib/stores/player.svelte";
@@ -41,6 +44,12 @@
     let downloadable = $state(false);
     let queued = $state(false);
     onMount(() => (downloadable = canDownload()));
+    const onDevice = $derived(deviceDownloads.library(itemId));
+
+    function startDownload() {
+        queued = downloadLibrary(itemId, title, poster);
+        deviceDownloads.refresh();
+    }
     let progress = $state<Progress | null>(null);
 
     $effect(() => {
@@ -108,12 +117,31 @@
             Play
         </Button>
     {/if}
-    {#if downloadable}
-        <Button
-            variant="outline"
-            disabled={queued}
-            onclick={() => (queued = downloadLibrary(itemId, title, poster))}
-        >
+    {#if onDevice}
+        {#if onDevice.state === "done"}
+            <Button variant="outline" href={resolve("/downloads")}>
+                <CheckIcon class="mr-2 size-4 text-emerald-500" />
+                Downloaded
+            </Button>
+        {:else}
+            {#if onDevice.playable}
+                <Button variant="outline" onclick={() => muxNative()?.playDownload?.(onDevice.id)}>
+                    <PlayIcon class="mr-2 size-4" />
+                    Play download
+                </Button>
+            {/if}
+            <Button variant="outline" href={resolve("/downloads")}>
+                <DownloadIcon class="mr-2 size-4" />
+                {onDevice.state === "paused"
+                    ? "Paused"
+                    : onDevice.state === "error" || onDevice.state === "needs_login"
+                      ? "Download stopped"
+                      : "Downloading"}
+                {percent(onDevice)}%
+            </Button>
+        {/if}
+    {:else if downloadable}
+        <Button variant="outline" disabled={queued} onclick={startDownload}>
             <DownloadIcon class="mr-2 size-4" />
             {queued ? "Queued" : "Download"}
         </Button>

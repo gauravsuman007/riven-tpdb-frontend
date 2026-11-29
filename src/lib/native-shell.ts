@@ -30,6 +30,42 @@ const MANIFEST = {
     progress: "/api/native/progress"
 };
 
+/**
+ * Where the multiplexer mounts this app ("/app/riven"), or "" without one.
+ *
+ * THE PAGE'S OWN PATH DOES NOT SAY. Over the Internet address the
+ * multiplexer serves the active app at bare paths (/details/...), so reading
+ * the name from `location` gave nothing -- and then downloads, the player and
+ * progress followed whichever app was in front. The server is told, in the
+ * `x-mux-base` request header, and the layout passes it here.
+ */
+let muxBase = "";
+
+export function setShellBase(base: string | null | undefined): void {
+    muxBase = base && /^\/app\/[\w-]+$/.test(base) ? base : "";
+}
+
+/** An app path as the shell must call it: through this app's own mount. */
+export function mounted(url: string | null | undefined): string | null {
+    if (!url) return null;
+    if (!muxBase || !url.startsWith("/") || url.startsWith("//") || url.startsWith("/app/")) return url;
+    return muxBase + url;
+}
+
+/** Every URL in a play or download request, made absolute to this app. */
+export function mountRequest<T>(request: T): T {
+    const r = { ...(request as Record<string, any>) };
+    for (const key of ["poster", "progressUrl", "statusUrl", "directResolve", "resolve"]) {
+        if (r[key]) r[key] = mounted(r[key]);
+    }
+    const part = (p: any) => ({ ...p, url: mounted(p.url) });
+    if (r.parts) r.parts = r.parts.map(part);
+    if (r.subtitles) r.subtitles = r.subtitles.map(part);
+    if (r.routes) r.routes = r.routes.map((route: any) => ({ ...route, parts: route.parts.map(part) }));
+    if (r.download) r.download = mountRequest(r.download);
+    return r as T;
+}
+
 export function muxNative() {
     if (typeof window === "undefined") return null;
     const bridge = window.MuxNative;
@@ -61,8 +97,7 @@ export function registerWithShell(): void {
     if (!bridge) return;
     try {
         // The app's slug is filled in by the shell from the page's path.
-        const slug = /^\/app\/([^/]+)\//.exec(location.pathname)?.[1] ?? "";
-        bridge.registerApp(JSON.stringify({ ...MANIFEST, app: slug }));
+        bridge.registerApp(JSON.stringify({ ...MANIFEST, app: slug(), progress: mounted(MANIFEST.progress) }));
     } catch {
         /* an older shell: nothing to register with */
     }
@@ -117,7 +152,7 @@ export async function shellPlayLibrary(
         }
         request.app = slug();
         request.download = libraryDownload(itemId, title, poster);
-        return bridge.play(JSON.stringify(request));
+        return bridge.play(JSON.stringify(mountRequest(request)));
     } catch {
         return false;
     } finally {
@@ -155,7 +190,7 @@ export function shellPlayDirect(options: {
     if (!bridge) return false;
     try {
         return bridge.play(
-            JSON.stringify({
+            JSON.stringify(mountRequest({
                 app: slug(),
                 key: options.site && options.videoId ? `direct:${options.addon ?? ""}:${options.site}:${options.videoId}` : "",
                 title: options.title,
@@ -201,7 +236,7 @@ export function shellPlayDirect(options: {
                               siteName: options.contextTitle ?? null
                           })
                         : null
-            })
+            }))
         );
     } catch {
         return false;
@@ -216,7 +251,9 @@ function hostOf(url: string): string {
     }
 }
 
-function slug(): string {
+export function slug(): string {
+    const fromBase = muxBase.slice("/app/".length);
+    if (fromBase) return fromBase;
     return typeof location === "undefined" ? "" : /^\/app\/([^/]+)\//.exec(location.pathname)?.[1] ?? "";
 }
 
@@ -274,7 +311,7 @@ function enqueue(request: object): boolean {
     const bridge = muxNative();
     if (!bridge) return false;
     try {
-        return !!bridge.enqueue(JSON.stringify(request));
+        return !!bridge.enqueue(JSON.stringify(mountRequest(request)));
     } catch {
         return false;
     }
@@ -305,4 +342,35 @@ export function openDownloads(): void {
  */
 export function onShellBack(close: () => boolean): void {
     if (typeof window !== "undefined" && window.MuxNative) window.__aasmaanBack = close;
+}
+
+/** One download as the phone reports it (shell 0.2.0 and later). */
+export type DeviceDownload = {
+    id: string;
+    key: string;
+    title: string;
+    state: "queued" | "preparing" | "downloading" | "paused" | "needs_login" | "error" | "done";
+    done: number;
+    total: number;
+    playable: boolean;
+    files: number;
+    section: string;
+    addedAt: number;
+    poster?: string;
+    page?: string;
+    group?: string;
+    position?: number;
+    duration?: number;
+    error?: string;
+};
+
+/** Null where there is no list to read: a browser, or an older app. */
+export function listDownloads(): DeviceDownload[] | null {
+    const bridge = muxNative();
+    if (!bridge?.downloads) return null;
+    try {
+        return JSON.parse(bridge.downloads(slug()) || "[]") as DeviceDownload[];
+    } catch {
+        return null;
+    }
 }

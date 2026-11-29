@@ -20,7 +20,9 @@
     import type { LayoutProps } from "./$types";
     import { SidebarStore, isMobileStore } from "$lib/stores/global.svelte";
     import { onMount, setContext } from "svelte";
-    import { onShellBack, registerWithShell } from "$lib/native-shell";
+    import { browser } from "$app/environment";
+    import { onShellBack, registerWithShell, setShellBase } from "$lib/native-shell";
+    import { deviceDownloads } from "$lib/stores/device-downloads.svelte";
     import Header from "$lib/components/header.svelte";
     import MobileNav from "$lib/components/mobile-nav.svelte";
     import { SearchStore } from "$lib/services/search-store.svelte";
@@ -39,15 +41,26 @@
         back on the home page. The store keeps a short-lived resume point for
         exactly that; see player.svelte.ts for the age window.
     */
+    /*
+        Set while the component initialises, not on mount: children mount first,
+        and one that reads the phone's downloads needs the app's name already.
+        Browser only -- on the server this module is shared by every request.
+    */
+    // svelte-ignore state_referenced_locally
+    if (browser) setShellBase(data.muxBase);
+
     onMount(() => {
         player.restore();
         // The Mux Shell app caches how this app's downloads are shown offline.
         registerWithShell();
+        const stopDownloads = deviceDownloads.start();
         onShellBack(() => {
             if (!player.current) return false;
             player.close();
             return true;
         });
+
+        return stopDownloads;
     });
 
     const searchStore = new SearchStore();

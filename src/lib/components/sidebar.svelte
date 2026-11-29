@@ -7,6 +7,8 @@
     import { Button } from "$lib/components/ui/button/index.js";
     import { getInitials } from "$lib/utils";
     import { resolve } from "$app/paths";
+    import DownloadIcon from "@lucide/svelte/icons/download";
+    import { deviceDownloads } from "$lib/stores/device-downloads.svelte";
     import FileClock from "@lucide/svelte/icons/file-clock";
     import Home from "@lucide/svelte/icons/home";
     import LayoutDashboard from "@lucide/svelte/icons/layout-dashboard";
@@ -104,7 +106,18 @@
                 href: addon.href as (typeof NAV_ITEMS)[number]["href"],
                 icon: icons[addon.icon] ?? Puzzle,
                 label: addon.label
-            }))
+            })),
+        // Only where there is something to list: inside the Android app. Not in
+        // the shared manifest, which the television reads.
+        ...(deviceDownloads.available
+            ? [
+                  {
+                      href: "/downloads" as (typeof NAV_ITEMS)[number]["href"],
+                      icon: DownloadIcon,
+                      label: "Downloads"
+                  }
+              ]
+            : [])
     ]);
 
     /*

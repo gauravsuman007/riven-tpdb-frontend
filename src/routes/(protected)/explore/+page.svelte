@@ -12,6 +12,7 @@
     that would not work.
 -->
 <script lang="ts">
+    import DownloadedBadge from "$lib/components/media/downloaded-badge.svelte";
     import type { PageProps } from "./$types";
     import { enhance } from "$app/forms";
     import { resolve } from "$app/paths";
@@ -321,6 +322,8 @@
                                             {item.title}
                                         </div>
                                     {/if}
+
+                                    <DownloadedBadge itemId={item.library_item_id} />
 
                                     {#if topSignal(item)}
                                         <span

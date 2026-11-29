@@ -98,3 +98,26 @@ test("progress timestamps are moved onto the server's clock", () => {
     // No header (an older shell): taken as current rather than dropped.
     assert.equal(serverTime(5, null, 1_000_000), 1_000_000);
 });
+
+import { mountRequest, setShellBase } from "../native-shell";
+
+test("behind the multiplexer at bare paths, the server's mount names the app and prefixes every URL", () => {
+    g.location = { pathname: "/details/tpdb/movie/x" };
+    setShellBase("/app/riven");
+    downloadLibrary(862, "Drive", "/poster.webp");
+    const req = JSON.parse(enqueued[0]);
+    assert.equal(req.app, "riven");
+    assert.equal(req.resolve, "/app/riven/api/native/download/media/862");
+    assert.equal(req.poster, "/app/riven/poster.webp");
+    const play = mountRequest({
+        parts: [{ url: "/Videos/a/stream.mp4" }, { url: "https://cdn.example.com/v" }],
+        statusUrl: "/api/native/status/1",
+        routes: [{ id: "direct", parts: [{ url: "/app/riven/x" }] }]
+    });
+    assert.deepEqual(play.parts.map((p) => p.url), ["/app/riven/Videos/a/stream.mp4", "https://cdn.example.com/v"]);
+    assert.equal(play.statusUrl, "/app/riven/api/native/status/1");
+    assert.equal(play.routes[0].parts[0].url, "/app/riven/x");
+    setShellBase("https://evil/app/x");
+    assert.equal(mountRequest({ resolve: "/a" }).resolve, "/a");
+    setShellBase("");
+});

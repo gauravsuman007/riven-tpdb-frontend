@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DownloadedBadge from "$lib/components/media/downloaded-badge.svelte";
     /**
      * One title rendered as a horizontal row: poster, title, meta, description.
      *
@@ -60,6 +61,8 @@
                 alt={item.title ?? ""}
                 class="transition-transform duration-300 group-hover:scale-105" />
         {/if}
+
+        <DownloadedBadge itemId={item.riven_id} />
 
         {#if canPlay}
             <button

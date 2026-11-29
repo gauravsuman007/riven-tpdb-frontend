@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DownloadedBadge from "$lib/components/media/downloaded-badge.svelte";
     /**
      * A library title with no external record behind it.
      *
@@ -50,11 +51,14 @@
     <div class="relative z-10 mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
         <div class="flex flex-col gap-6 sm:flex-row">
             {#if item.poster_path}
-                <img
-                    src={item.poster_path}
-                    alt=""
-                    referrerpolicy="no-referrer"
-                    class="border-border/60 w-40 shrink-0 self-start rounded-xl border object-cover" />
+                <div class="relative w-40 shrink-0 self-start">
+                    <img
+                        src={item.poster_path}
+                        alt=""
+                        referrerpolicy="no-referrer"
+                        class="border-border/60 w-full rounded-xl border object-cover" />
+                    <DownloadedBadge itemId={item.id} />
+                </div>
             {/if}
 
             <div class="flex min-w-0 flex-1 flex-col gap-3">
