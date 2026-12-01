@@ -88,6 +88,18 @@ export function getLockState(userId: string): LockState {
     };
 }
 
+/** What a device needs to check the PIN by itself: see `api/lock/offline`. */
+export function getOfflineLock(userId: string) {
+    const record = row(userId);
+    const enabled = !!record?.enabled && !!record.pinHash;
+
+    return {
+        enabled,
+        timeoutMinutes: record?.timeoutMinutes || DEFAULT_TIMEOUT_MINUTES,
+        verifier: enabled ? (record?.pinHash ?? null) : null
+    };
+}
+
 /**
  * Record that a person did something, or that playback advanced.
  *
@@ -110,7 +122,10 @@ export function recordActivity(userId: string | undefined): void {
 export function setPin(userId: string, pin: string, timeoutMinutes: number): void {
     if (!PIN_PATTERN.test(pin)) throw new Error("PIN must be exactly four digits");
 
-    const minutes = Math.max(1, Math.min(240, Math.floor(timeoutMinutes) || DEFAULT_TIMEOUT_MINUTES));
+    const minutes = Math.max(
+        1,
+        Math.min(240, Math.floor(timeoutMinutes) || DEFAULT_TIMEOUT_MINUTES)
+    );
     const now = new Date();
 
     db.insert(appLock)

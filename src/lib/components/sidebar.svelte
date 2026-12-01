@@ -9,6 +9,7 @@
     import { resolve } from "$app/paths";
     import DownloadIcon from "@lucide/svelte/icons/download";
     import { deviceDownloads } from "$lib/stores/device-downloads.svelte";
+    import { shellHasBar } from "$lib/native-shell";
     import FileClock from "@lucide/svelte/icons/file-clock";
     import Home from "@lucide/svelte/icons/home";
     import LayoutDashboard from "@lucide/svelte/icons/layout-dashboard";
@@ -109,7 +110,7 @@
             })),
         // Only where there is something to list: inside the Android app. Not in
         // the shared manifest, which the television reads.
-        ...(deviceDownloads.available
+        ...(deviceDownloads.available && !shellHasBar()
             ? [
                   {
                       href: "/downloads" as (typeof NAV_ITEMS)[number]["href"],

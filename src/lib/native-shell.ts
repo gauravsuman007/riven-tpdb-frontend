@@ -87,6 +87,15 @@ export function shellPlays(): boolean {
     }
 }
 
+/** The app has its own bottom bar, with Downloads on it: pages need no link there. */
+export function shellHasBar(): boolean {
+    try {
+        return muxNative()?.capabilities?.().includes("bottombar") ?? false;
+    } catch {
+        return false;
+    }
+}
+
 export function canDownload(): boolean {
     return !!muxNative();
 }

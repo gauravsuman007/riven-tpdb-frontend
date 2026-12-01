@@ -798,3 +798,9 @@ out of the redownload queue and cancels its unfinished TorBox downloads.
   the app's `Details` shape (`$lib/server/native-meta.ts`). Cast is NAMES
   ONLY, by the owner's instruction. OnlyFans downloads carry the creator's
   handle (from `/x/onlyfans/{handle}`); web links use the Library section.
+- **The app's bottom bar and lock:** the app has its own Apps / Downloads /
+  Settings bar, so the sidebar's Downloads entry shows only in older builds
+  (`shellHasBar`). `/api/lock/offline` gives the app's own HTTP client the PIN
+  hash and idle time, so the app locks this app's downloads with the same code
+  with no server in reach. The lockscreen rule above still holds: it is not an
+  auth boundary.
